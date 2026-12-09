@@ -26,3 +26,23 @@ def train_one_epoch(model, loader, loss_fn, optimizer, device):
         total += images.size(0)
 
     return total_loss / total, correct / total
+
+def evaluate(model, loader, loss_fn, device):
+
+    model.eval()
+    total_loss, correct, total = 0.0, 0, 0
+
+    with torch.no_grad():
+        for images, labels in loader:
+            images, labels = images.to(device), labels.to(device)
+            outputs = model(images)
+            loss = loss_fn(outputs, labels)
+
+            total_loss += loss.item() * images.size(0)
+            correct += (outputs.argmax(dim=1) == labels).sum().item()
+            total += images.size(0)
+
+    return total_loss / total, correct / total
+
+def main():
+        device = "cuda" if torch.cuda.is_available() else "cpu"
