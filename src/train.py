@@ -21,7 +21,7 @@ def train_one_epoch(model, loader, loss_fn, optimizer, device):
         loss.backward()                    # backpropagation
         optimizer.step()                   # update the weights
 
-        total_loss += loss.item * image.size(0)
+        total_loss += loss.item() * image.size(0)
         correct += (outputs.argmax(dim=1) == labels).sum().item()
         total += images.size(0)
 
