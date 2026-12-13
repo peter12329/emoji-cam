@@ -4,6 +4,9 @@ import torch.optim as optim
 from dataset import get_dataloaders
 from model import build_model
 
+from pathlib import Path
+MODEL_PATH = Path("models/emojicam.pt")
+
 EPOCHS = 10
 LEARNING_RATE = 0.001
 BATCH_SIZE = 64
@@ -21,7 +24,7 @@ def train_one_epoch(model, loader, loss_fn, optimizer, device):
         loss.backward()                    # backpropagation
         optimizer.step()                   # update the weights
 
-        total_loss += loss.item() * image.size(0)
+        total_loss += loss.item() * images.size(0)
         correct += (outputs.argmax(dim=1) == labels).sum().item()
         total += images.size(0)
 
@@ -46,3 +49,40 @@ def evaluate(model, loader, loss_fn, device):
 
 def main():
         device = "cuda" if torch.cuda.is_available() else "cpu"
+        print("Using device:", device)
+
+        train_loader, val_loader, test_loader, classes = get_dataloaders(
+             batch_size = BATCH_SIZE
+        )
+        print("Classes:", classes)
+
+        model = build_model(num_classes = len(classes)).to(device)
+        loss_fn = nn.CrossEntropyLoss()
+        optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
+
+        best_val_acc = 0.0
+
+        for epoch in range (1, EPOCHS + 1):
+             train_loss, train_acc = train_one_epoch(
+                  model, train_loader, loss_fn, optimizer, device
+             )
+             val_loss, val_acc = evaluate(model, val_loader, loss_fn, device)
+
+             print(
+                  f"Epoch {epoch}/{EPOCHS}"
+                  f"train loss {train_loss:.2f}, acc {train_acc:.3f} | "
+                  f"val loss {val_loss:.2f}, acc {val_acc:.3f}"
+             )
+
+             if val_acc > best_val_acc:
+                  best_val_acc = val_acc 
+                  MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+                  torch.save(
+                       {"mode_state": model.state_dict(), "classes": classes},
+                       MODEL_PATH,
+                  )
+                  print(f"  Saved best model(val acc {val_acc:.3f})")
+        print("Best validation accuracy:", round(best_val_acc, 3))
+
+if __name__ == "__main__":
+    main()
