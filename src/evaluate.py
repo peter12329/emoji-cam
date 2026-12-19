@@ -1,9 +1,9 @@
 from pathlib import Path
 import torch
-from dataset import get_dataloaders
+from get_gesture_dataloaders import get_dataloaders
 from model import build_model
 
-MODEL_PATH = Path("models/emojicam.pt")
+MODEL_PATH = Path("models/gesture.pt")
 
 
 def load_model(path, device):
@@ -28,10 +28,10 @@ def collect_predictions(model, loader, device):
 
     return torch.cat(all_preds), torch.cat(all_labels)
 
-def make_confusion_matric(preds, labels, num_classes):
+def make_confusion_matrix(preds, labels, num_classes):
     matrix = torch.zeros(num_classes, num_classes, dtype=torch.int64)
-    for true in pred in zip(labels, preds):
-        matrix[true, true] += 1
+    for true, pred in zip(labels, preds):
+        matrix[true, pred] += 1
     return matrix
 
 def print_report(matrix, classes):
@@ -44,7 +44,7 @@ def print_report(matrix, classes):
         row = "".join(f"{matrix[i,j].item():>8}" for j in range(len(classes)))
         print(f"{name:<{width}}{row}")
 
-    print("\nAccuracy per emotion")
+    print("\nAccuracy per gesture")
 
     for i, name in enumerate(classes):
         total = matrix[i].sum().item()

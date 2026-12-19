@@ -16,7 +16,6 @@ def get_emoji(class_name):
         return EMOJI_MAP.get(class_name, DEFAULT_EMOJI)
 
 class PredictionSmoother:
-
         def __init__(self,window=7):
             self.history = deque(maxlen=window)
 

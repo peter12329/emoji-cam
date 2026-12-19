@@ -13,7 +13,9 @@ import time
 from pathlib import Path
 import cv2
 
-COOLDOWN = 0.25
+COUNTDOWN  = 4           # seconds to get into posing
+BURST_COUNT = 10       # frames saved per key press
+BURST_INTERVAL = 0.5   # seconds between saved frames
 
 DATA_DIR = Path("data_gestures")
 KEYS = {ord("f"): "flex", ord("h"): "heart", ord("n"): "none"}
@@ -21,7 +23,7 @@ KEYS = {ord("f"): "flex", ord("h"): "heart", ord("n"): "none"}
 def count_images(folder):
     return len(list(folder.glob("*.jpg")))
 
-def draw_overlay(display,split, counts, message):
+def draw_overlay(display,split, counts, message, countdown_number):
     cv2.putText(display, f"split: {split} (q = quit)", (10,25), 
             cv2.FONT_HERSHEY_SIMPLEX, 0.6,(255,255,255),2)
     y = 55
@@ -34,6 +36,10 @@ def draw_overlay(display,split, counts, message):
     if message:
         cv2.putText(display, message, (10, display.shape[0] - 15),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+    if countdown_number:
+        h, w = display.shape[:2]
+        cv2.putText(display, str(countdown_number), (w // 2 - 30, h // 2 + 30),
+                    cv2.FONT_HERSHEY_SIMPLEX, 3, (0, 0, 255), 6)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -51,7 +57,7 @@ def main():
         print("Could not open the webcam. Try --camera 1, or close other apps using it.")
         return
 
-    last_save = 0.0
+    session = None   # the burst in progress: label, next save time, frames saved
     message = ""
 
     while True:
@@ -66,16 +72,33 @@ def main():
         key = cv2.waitKey(1) & 0xFF
         if key == ord("q"):
             break
-        if key in KEYS and time.time() - last_save > COOLDOWN:
+        if key == ord("x") and session:
+            session = None
+            message = "cancelled"
+        elif key in KEYS and session is None:
             label = KEYS[key]
-            path = split_dir / label / f"{int(time.time() * 1000)}.jpg"
-            cv2.imwrite(str(path), frame)   # save the clean frame, no text on it
-            counts[label] += 1
-            last_save = time.time()
-            message = f"saved {label}"
+            session = {"label": label, "next": time.time() + COUNTDOWN, "saved": 0}
+
+        countdown_number = 0
+        if session:
+            now = time.time()
+            label = session["label"]
+            if now < session["next"]:
+                countdown_number = int(session["next"] - now) + 1
+                message = f"get ready: {label}"
+            else:
+                path = split_dir / label / f"{int(now * 1000)}.jpg"
+                cv2.imwrite(str(path), frame)   # save the clean frame, no text on it
+                counts[label] += 1
+                session["saved"] += 1
+                session["next"] = now + BURST_INTERVAL
+                message = f"recording {label} {session['saved']}/{BURST_COUNT}"
+                if session["saved"] >= BURST_COUNT:
+                    session = None
+                    message = f"done: {label}"
 
         display = frame.copy()
-        draw_overlay(display, args.split, counts, message)
+        draw_overlay(display, args.split, counts, message, countdown_number)
         cv2.imshow("Collect gestures", display)
 
     cap.release()
